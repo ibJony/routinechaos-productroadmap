@@ -13,17 +13,27 @@ struct SingleColumnView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 // Column header
-                Text(title)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(Theme.textPrimary)
-                    .padding(.bottom, 16)
-                    .overlay(
-                        Rectangle()
-                            .fill(Theme.stageBorderColor(for: stage))
-                            .frame(height: 3)
-                            .offset(y: 8),
-                        alignment: .bottom
-                    )
+                HStack(spacing: 10) {
+                    Image(systemName: stage.iconName)
+                        .font(.title2)
+                        .foregroundStyle(Theme.stageColor(for: stage))
+
+                    Text(title)
+                        .font(.title2)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary)
+
+                    Spacer()
+
+                    Text("\(roadmapStore.cards(for: stage).count)")
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.quaternary, in: Capsule())
+                }
+                .padding(.bottom, 16)
 
                 // Cards container
                 ScrollView {
@@ -46,11 +56,11 @@ struct SingleColumnView: View {
                 .frame(minHeight: 200)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(isTargeted ? Theme.richPlum.opacity(0.08) : Color.clear)
+                        .fill(isTargeted ? Theme.stageColor(for: stage).opacity(0.1) : Color.clear)
                         .overlay(
                             RoundedRectangle(cornerRadius: 8)
                                 .strokeBorder(
-                                    isTargeted ? Theme.richPlum : Color.clear,
+                                    isTargeted ? Theme.stageColor(for: stage) : Color.clear,
                                     style: StrokeStyle(lineWidth: 2, dash: [5])
                                 )
                         )
@@ -61,25 +71,21 @@ struct SingleColumnView: View {
                     isTargeted: $isTargeted
                 ))
 
-                // Add button
+                // Add button - native style
                 if showAddButton {
-                    Button(action: { roadmapStore.addCard(to: stage) }) {
-                        Text(buttonTitle)
+                    Button {
+                        roadmapStore.addCard(to: stage)
+                    } label: {
+                        Label(buttonTitle, systemImage: "plus")
                             .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Theme.richPlum)
-                            .foregroundColor(.white)
-                            .font(.system(size: 16, weight: .semibold))
-                            .cornerRadius(8)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                     .padding(.top, 12)
                 }
             }
             .padding(20)
-            .background(Color.white)
-            .cornerRadius(12)
-            .shadow(color: Color.black.opacity(0.08), radius: 15, x: 0, y: 4)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
             .frame(maxWidth: 800)
         }
         .frame(maxWidth: .infinity)
@@ -87,11 +93,16 @@ struct SingleColumnView: View {
     }
 
     private var emptyState: some View {
-        Text(stage == .compost ? "No composted items" : "No items yet")
-            .foregroundColor(Theme.textMuted)
-            .font(.system(size: 16))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 40)
+        VStack(spacing: 8) {
+            Image(systemName: stage.iconName)
+                .font(.largeTitle)
+                .foregroundStyle(.tertiary)
+            Text(stage == .compost ? "No composted items" : "No items yet")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
     }
 }
 

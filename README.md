@@ -1,16 +1,37 @@
-# RMLAB Product Roadmap - Native macOS App
+# Product Roadmap Platform - Native macOS App
 
-A native macOS SwiftUI application for managing product roadmap initiatives using the RMLAB framework.
+A native macOS SwiftUI application for managing product roadmap initiatives with team collaboration, OKRs, and strategic priorities.
 
 ## Features
 
-- **Roadmap View**: Three-column kanban-style board with Exploration, Prototyping, and Production stages
+### Core Roadmap
+- **Roadmap View**: Three-column kanban-style board (Exploration → Prototyping → Production)
 - **Ideas View**: Capture raw ideas before they become active initiatives
-- **Compost View**: Archive initiatives that won't be pursued, with lessons learned
-- **Drag & Drop**: Move cards between stages and reorder within columns
-- **AI Assistant**: Claude-powered assistant to help develop initiatives through conversation
-- **Keychain Storage**: Secure storage for your Anthropic API key
-- **Import/Export**: JSON import/export and SQLite database import from the web app
+- **Compost View**: Archive initiatives with lessons learned
+- **Drag & Drop**: Move and reorder cards between stages
+- **Card Transfers**: Move cards between projects
+
+### Strategic Planning
+- **Strategic Priorities**: Define focus areas per project (User Growth, Revenue, Innovation, etc.)
+- **OKR Integration**: Create Objectives and Key Results, link cards to KRs
+- **Stage Criteria**: Define what's needed to move between stages
+
+### Analytics & Dashboard
+- **Leadership Dashboard**: View metrics, shipped initiatives, and OKR progress
+- **Stage Distribution**: Visual breakdown of initiatives by stage
+- **Achievement Tracking**: Recent wins and completed objectives
+
+### Team Collaboration
+- **Organizations**: Create organizations with Owner/Admin/Member roles
+- **Teams**: Form teams with Product Owner/PM/Contributor roles
+- **Project Grouping**: Link projects to organizations and teams
+
+### Other Features
+- **AI Assistant**: Claude-powered assistant for initiative development
+- **Multi-project Support**: Manage multiple roadmaps
+- **Light/Dark Mode**: Follows system appearance
+- **Offline Mode**: Works without cloud authentication
+- **Cloud Sync**: Optional Supabase integration for team sync
 
 ## Requirements
 
@@ -21,13 +42,12 @@ A native macOS SwiftUI application for managing product roadmap initiatives usin
 ## Building
 
 ```bash
-cd rmlab-roadmap-native
 swift build
 ```
 
 To run:
 ```bash
-.build/debug/RMLABRoadmap
+".build/debug/Product Roadmap"
 ```
 
 Or build a release:
@@ -35,34 +55,64 @@ Or build a release:
 swift build -c release
 ```
 
-## Importing Data from Web App
+## Quick Start
 
-If you have existing data from the web-based RMLAB Roadmap app:
+1. **Launch the app** - It starts in offline mode by default
+2. **Create a project** - Click "Create Project" on first launch
+3. **Add initiatives** - Use "Add Initiative" buttons in each column
+4. **Right-click cards** - Edit, move, transfer, or delete
+5. **Explore tabs** - Roadmap, Ideas, Priorities, OKRs, Dashboard, Teams, Compost
 
-1. Open Settings (Cmd+,)
-2. Go to the "Import" tab
-3. Enter the path to your `roadmap.db` file (typically `~/rmlab-roadmap/backend/roadmap.db`)
-4. Click "Import Database"
+## Setting Up Cloud Sync (Optional)
 
-## Setting Up AI Assistant
+### Option 1: Local Development (Docker)
 
-1. Open Settings (Cmd+,)
-2. Go to the "API Key" tab
-3. Enter your Anthropic API key
-4. Click "Save API Key"
+1. Ensure Docker Desktop is running
+2. Start local Supabase:
+   ```bash
+   cd supabase && ./start.sh
+   ```
+3. Configure in app Settings:
+   - **Project URL**: `http://localhost:8000`
+   - **Anon Key**: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0`
 
-Your API key is stored securely in the macOS Keychain.
+**Test Accounts**:
+- Admin: `admin@test.rmlab.io` / `TestAdmin2026`
+- Member: `member@test.rmlab.io` / `TestMember2026`
+
+### Option 2: Hosted Supabase
+
+1. Create a project at [supabase.com](https://supabase.com)
+2. Run the migration in `supabase/migrations/001_organizations.sql`
+3. Configure your Project URL and Anon Key in app Settings
+
+## Navigation
+
+| Tab | Description |
+|-----|-------------|
+| **Roadmap** | Main kanban board (Exploration → Prototyping → Production) |
+| **Ideas** | Raw ideas backlog |
+| **Priorities** | Strategic priorities per project |
+| **OKRs** | Objectives and Key Results |
+| **Dashboard** | Metrics and analytics |
+| **Teams** | Organizations and team management |
+| **Compost** | Archived initiatives |
+
+## Data Storage
+
+- **Offline mode**: `~/Library/Application Support/RMLABRoadmap/users/default/roadmap.db`
+- **Authenticated**: `~/Library/Application Support/RMLABRoadmap/users/<user-id>/roadmap.db`
 
 ## RMLAB Framework
 
 The app implements the RMLAB Product Roadmap Initiative Development framework:
 
-### Five Categories
+### Stages
 
 1. **Ideas**: Raw sparks captured for future consideration
-2. **Exploration**: Understanding key problems (requires Problem Definition + Value Explanation)
-3. **Prototyping**: Building and testing solutions (adds Success Metrics + Possible Solutions)
-4. **Production**: Taking validated solutions to full build (adds Solution Requirements)
+2. **Exploration**: Understanding key problems (Problem Definition + Value Explanation)
+3. **Prototyping**: Building and testing solutions (Success Metrics + Possible Solutions)
+4. **Production**: Taking validated solutions to full build (Solution Requirements)
 5. **Compost**: Archived initiatives with lessons learned
 
 ### Core Principles
@@ -75,29 +125,33 @@ The app implements the RMLAB Product Roadmap Initiative Development framework:
 ## Project Structure
 
 ```
-rmlab-roadmap-native/
-├── Package.swift
-├── Sources/
-│   ├── RMLABRoadmapApp.swift
-│   ├── Models/
-│   │   ├── Card.swift
-│   │   └── Theme.swift
-│   ├── Services/
-│   │   ├── DatabaseService.swift
-│   │   ├── KeychainService.swift
-│   │   └── ChatService.swift
-│   ├── ViewModels/
-│   │   └── RoadmapStore.swift
-│   └── Views/
-│       ├── ContentView.swift
-│       ├── RoadmapView.swift
-│       ├── SingleColumnView.swift
-│       ├── CardView.swift
-│       ├── CardEditorView.swift
-│       ├── ChatPanelView.swift
-│       ├── SettingsView.swift
-│       └── ImportExportView.swift
-└── README.md
+Sources/
+├── Models/
+│   ├── Card.swift              # Initiative/card model
+│   ├── Project.swift           # Project model
+│   ├── Objective.swift         # OKR objective
+│   ├── KeyResult.swift         # OKR key result
+│   ├── StrategicPriority.swift # Strategic priorities
+│   ├── Organization.swift      # Organization model
+│   ├── Team.swift              # Team model
+│   └── Theme.swift             # UI theming
+├── Services/
+│   ├── DatabaseService.swift   # SQLite database
+│   ├── AuthService.swift       # Supabase auth
+│   ├── AnalyticsService.swift  # Stage history tracking
+│   └── ...
+├── ViewModels/
+│   ├── RoadmapStore.swift      # Main state management
+│   ├── OKRStore.swift          # OKR state
+│   └── DashboardStore.swift    # Dashboard state
+└── Views/
+    ├── ContentView.swift       # Main container
+    ├── RoadmapView.swift       # Kanban board
+    ├── CardView.swift          # Initiative card
+    ├── OKR/                    # OKR views
+    ├── Dashboard/              # Analytics views
+    ├── Organization/           # Org management
+    └── Team/                   # Team management
 ```
 
 ## License

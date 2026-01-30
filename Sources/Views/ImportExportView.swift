@@ -20,22 +20,19 @@ struct ImportExportView: View {
             HStack {
                 Text(mode == .export ? "Export Data" : "Import Data")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
 
                 Spacer()
 
                 Button(action: { dismiss() }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 28, height: 28)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Circle())
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(20)
-            .background(Theme.richPlum)
+            .background(.bar)
 
             // Mode selector
             Picker("Mode", selection: $mode) {
@@ -49,16 +46,16 @@ struct ImportExportView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Card Data (JSON)")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Theme.textPrimary)
+                    .foregroundStyle(.primary)
 
                 TextEditor(text: $jsonText)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 250)
                     .scrollContentBackground(.hidden)
-                    .background(Color.white)
+                    .background(Color(NSColor.textBackgroundColor))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(Theme.richPlum, lineWidth: 2)
+                            .stroke(Color(NSColor.separatorColor), lineWidth: 1)
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 6))
             }
@@ -71,7 +68,7 @@ struct ImportExportView: View {
                         .foregroundColor(isSuccess ? .green : .orange)
                     Text(message)
                         .font(.system(size: 13))
-                        .foregroundColor(Theme.textSecondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -86,23 +83,23 @@ struct ImportExportView: View {
                     Button("Copy to Clipboard") {
                         copyToClipboard()
                     }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
 
                     Button("Save to File") {
                         saveToFile()
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 } else {
                     Button("Import Cards") {
                         importCards()
                     }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
                     .disabled(jsonText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                     Button("Load from File") {
                         loadFromFile()
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 }
 
                 Spacer()
@@ -110,13 +107,12 @@ struct ImportExportView: View {
                 Button("Close") {
                     dismiss()
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
             }
             .padding(20)
-            .background(Color(hex: "F8F9FA"))
+            .background(.bar)
         }
         .frame(width: 600, height: 500)
-        .background(Color.white)
         .onAppear {
             if mode == .export {
                 loadExportData()

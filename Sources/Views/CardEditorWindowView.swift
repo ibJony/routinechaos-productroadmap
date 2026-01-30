@@ -19,7 +19,9 @@ struct CardEditorWindowView: View {
     @State private var compostReason: String = ""
     @State private var lessonsLearned: String = ""
     @State private var selectedStage: CardStage = .ideas
+    @State private var selectedProjectId: Int64?
     @State private var showDeleteConfirmation = false
+    @State private var titleIsFocused = false
 
     var isNewCard: Bool {
         card.id == nil
@@ -30,24 +32,20 @@ struct CardEditorWindowView: View {
             // Header
             HStack {
                 Text(isNewCard ? "New \(selectedStage.displayName) Card" : "Edit Card")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 20, weight: .bold))
 
                 Spacer()
 
                 Button(action: { dismiss() }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 32, height: 32)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Circle())
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(24)
-            .background(Theme.richPlum)
+            .background(.bar)
 
             // Form content
             ScrollView {
@@ -63,9 +61,28 @@ struct CardEditorWindowView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
+                    // Project selector (for transferring cards)
+                    if !isNewCard && roadmapStore.projects.count > 1 {
+                        FormField(label: "Project") {
+                            Picker("Project", selection: $selectedProjectId) {
+                                ForEach(roadmapStore.projects) { project in
+                                    HStack {
+                                        Circle()
+                                            .fill(Color(hex: project.colorHex))
+                                            .frame(width: 8, height: 8)
+                                        Text(project.name)
+                                    }
+                                    .tag(project.id as Int64?)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+
                     // Title - using native NSTextField wrapper for reliable keyboard input
                     FormField(label: "Title") {
-                        NativeTextField(text: $title, placeholder: "Enter title")
+                        NativeTextField(text: $title, placeholder: "Enter title", isFocused: $titleIsFocused)
                             .frame(height: 28)
                     }
 
@@ -82,6 +99,17 @@ struct CardEditorWindowView: View {
                     case .compost:
                         compostFields
                     }
+
+                    // OKR Links (for non-idea, non-compost cards)
+                    if !isNewCard,
+                       let cardId = card.id,
+                       let projectId = card.projectId ?? roadmapStore.selectedProject?.id,
+                       selectedStage.isRoadmapStage {
+                        Divider()
+                            .padding(.vertical, 8)
+
+                        CardOKRLinkView(cardId: cardId, projectId: projectId)
+                    }
                 }
                 .padding(24)
             }
@@ -91,31 +119,35 @@ struct CardEditorWindowView: View {
                 Button("Save") {
                     saveCard()
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.return, modifiers: .command)
 
                 Button("Cancel") {
                     dismiss()
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
 
                 Spacer()
 
                 if !isNewCard {
-                    Button("Delete") {
+                    Button("Delete", role: .destructive) {
                         showDeleteConfirmation = true
                     }
-                    .buttonStyle(DangerButtonStyle())
+                    .buttonStyle(.bordered)
                 }
             }
             .padding(24)
-            .background(Color(hex: "F8F9FA"))
+            .background(.bar)
         }
         .frame(width: 700, height: 600)
-        .background(Color.white)
+        .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             loadCard()
+            // Focus the title field after a brief delay to ensure the view is ready
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                titleIsFocused = true
+            }
         }
         .alert("Delete Card?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) {
@@ -131,6 +163,7 @@ struct CardEditorWindowView: View {
     private func loadCard() {
         title = card.title
         selectedStage = card.stage
+        selectedProjectId = card.projectId ?? roadmapStore.selectedProject?.id
         ideaDescription = card.ideaDescription ?? ""
         ideaContext = card.ideaContext ?? ""
         problemDefinition = card.problemDefinition ?? ""
@@ -156,7 +189,15 @@ struct CardEditorWindowView: View {
         updatedCard.compostReason = compostReason.isEmpty ? nil : compostReason
         updatedCard.lessonsLearned = lessonsLearned.isEmpty ? nil : lessonsLearned
 
-        roadmapStore.saveCard(updatedCard)
+        // Check if card is being transferred to another project
+        if !isNewCard,
+           let newProjectId = selectedProjectId,
+           newProjectId != card.projectId,
+           let targetProject = roadmapStore.projects.first(where: { $0.id == newProjectId }) {
+            roadmapStore.transferCard(updatedCard, to: targetProject)
+        } else {
+            roadmapStore.saveCard(updatedCard)
+        }
         dismiss()
     }
 
@@ -263,13 +304,20 @@ struct CardEditorWindowView: View {
 struct NativeTextField: View {
     @Binding var text: String
     var placeholder: String
+    var isFocused: Binding<Bool>?
+
+    init(text: Binding<String>, placeholder: String, isFocused: Binding<Bool>? = nil) {
+        self._text = text
+        self.placeholder = placeholder
+        self.isFocused = isFocused
+    }
 
     var body: some View {
-        NativeTextFieldRepresentable(text: $text, placeholder: placeholder)
-            .background(Color.white)
+        NativeTextFieldRepresentable(text: $text, placeholder: placeholder, isFocused: isFocused)
+            .background(Color(NSColor.textBackgroundColor))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(Theme.richPlum, lineWidth: 2)
+                    .stroke(Color(NSColor.separatorColor), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 6))
     }
@@ -278,6 +326,7 @@ struct NativeTextField: View {
 struct NativeTextFieldRepresentable: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
+    var isFocused: Binding<Bool>?
 
     func makeNSView(context: Context) -> NSTextField {
         let textField = NSTextField()
@@ -287,14 +336,23 @@ struct NativeTextFieldRepresentable: NSViewRepresentable {
         textField.bezelStyle = .squareBezel
         textField.isBordered = false
         textField.focusRingType = .none
-        textField.backgroundColor = .white
-        textField.textColor = .black
+        textField.backgroundColor = .textBackgroundColor
+        textField.textColor = .labelColor
+        context.coordinator.textField = textField
         return textField
     }
 
     func updateNSView(_ nsView: NSTextField, context: Context) {
         if nsView.stringValue != text {
             nsView.stringValue = text
+        }
+        // Handle focus changes
+        if let isFocused = isFocused?.wrappedValue, isFocused {
+            DispatchQueue.main.async {
+                if nsView.window?.firstResponder != nsView.currentEditor() {
+                    nsView.window?.makeFirstResponder(nsView)
+                }
+            }
         }
     }
 
@@ -304,6 +362,7 @@ struct NativeTextFieldRepresentable: NSViewRepresentable {
 
     class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: NativeTextFieldRepresentable
+        weak var textField: NSTextField?
 
         init(_ parent: NativeTextFieldRepresentable) {
             self.parent = parent
@@ -313,6 +372,14 @@ struct NativeTextFieldRepresentable: NSViewRepresentable {
             guard let textField = obj.object as? NSTextField else { return }
             parent.text = textField.stringValue
         }
+
+        func controlTextDidBeginEditing(_ notification: Notification) {
+            parent.isFocused?.wrappedValue = true
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            parent.isFocused?.wrappedValue = false
+        }
     }
 }
 
@@ -321,13 +388,20 @@ struct NativeTextFieldRepresentable: NSViewRepresentable {
 struct NativeTextView: View {
     @Binding var text: String
     var placeholder: String
+    var isFocused: Binding<Bool>?
+
+    init(text: Binding<String>, placeholder: String, isFocused: Binding<Bool>? = nil) {
+        self._text = text
+        self.placeholder = placeholder
+        self.isFocused = isFocused
+    }
 
     var body: some View {
-        NativeTextViewRepresentable(text: $text, placeholder: placeholder)
-            .background(Color.white)
+        NativeTextViewRepresentable(text: $text, placeholder: placeholder, isFocused: isFocused)
+            .background(Color(NSColor.textBackgroundColor))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(Theme.richPlum, lineWidth: 2)
+                    .stroke(Color(NSColor.separatorColor), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 6))
     }
@@ -336,6 +410,7 @@ struct NativeTextView: View {
 struct NativeTextViewRepresentable: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
+    var isFocused: Binding<Bool>?
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
@@ -344,17 +419,18 @@ struct NativeTextViewRepresentable: NSViewRepresentable {
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .white
+        scrollView.backgroundColor = .textBackgroundColor
 
-        let textView = NSTextView()
+        let textView = PlaceholderTextView()
+        textView.placeholderString = placeholder
         textView.delegate = context.coordinator
         textView.font = NSFont.systemFont(ofSize: 14)
         textView.isRichText = false
         textView.allowsUndo = true
-        textView.backgroundColor = .white
+        textView.backgroundColor = .textBackgroundColor
         textView.drawsBackground = true
-        textView.textColor = .black
-        textView.insertionPointColor = .black
+        textView.textColor = .labelColor
+        textView.insertionPointColor = .labelColor
         textView.isEditable = true
         textView.isSelectable = true
         textView.textContainerInset = NSSize(width: 8, height: 8)
@@ -377,6 +453,14 @@ struct NativeTextViewRepresentable: NSViewRepresentable {
         if textView.string != text {
             textView.string = text
         }
+        // Handle focus changes
+        if let isFocused = isFocused?.wrappedValue, isFocused {
+            DispatchQueue.main.async {
+                if nsView.window?.firstResponder != textView {
+                    nsView.window?.makeFirstResponder(textView)
+                }
+            }
+        }
     }
 
     func makeCoordinator() -> Coordinator {
@@ -395,6 +479,40 @@ struct NativeTextViewRepresentable: NSViewRepresentable {
             guard let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
         }
+
+        func textDidBeginEditing(_ notification: Notification) {
+            parent.isFocused?.wrappedValue = true
+        }
+
+        func textDidEndEditing(_ notification: Notification) {
+            parent.isFocused?.wrappedValue = false
+        }
+    }
+}
+
+// NSTextView subclass with placeholder support
+class PlaceholderTextView: NSTextView {
+    var placeholderString: String = "" {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+
+        if string.isEmpty && !placeholderString.isEmpty {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .foregroundColor: NSColor.placeholderTextColor,
+                .font: font ?? NSFont.systemFont(ofSize: 14)
+            ]
+            let inset = textContainerInset
+            let rect = NSRect(x: inset.width + 5, y: inset.height, width: bounds.width - inset.width * 2, height: bounds.height - inset.height * 2)
+            placeholderString.draw(in: rect, withAttributes: attrs)
+        }
+    }
+
+    override func didChangeText() {
+        super.didChangeText()
+        needsDisplay = true
     }
 }
 

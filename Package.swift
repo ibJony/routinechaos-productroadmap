@@ -2,21 +2,23 @@
 import PackageDescription
 
 let package = Package(
-    name: "RMLABRoadmap",
+    name: "ProductRoadmap",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "RMLABRoadmap", targets: ["RMLABRoadmap"])
+        .executable(name: "Product Roadmap", targets: ["ProductRoadmap"])
     ],
     dependencies: [
-        .package(url: "https://github.com/stephencelis/SQLite.swift.git", from: "0.15.0")
+        .package(url: "https://github.com/stephencelis/SQLite.swift.git", from: "0.15.0"),
+        .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.0.0")
     ],
     targets: [
         .executableTarget(
-            name: "RMLABRoadmap",
+            name: "ProductRoadmap",
             dependencies: [
-                .product(name: "SQLite", package: "SQLite.swift")
+                .product(name: "SQLite", package: "SQLite.swift"),
+                .product(name: "Supabase", package: "supabase-swift")
             ],
             path: "Sources"
         )

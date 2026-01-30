@@ -3,45 +3,75 @@ import SwiftUI
 enum ViewTab: String, CaseIterable {
     case roadmap = "Roadmap"
     case ideas = "Ideas"
+    case strategicPriorities = "Strategic Priorities"
+    case okrs = "OKRs"
+    case dashboard = "Dashboard"
     case compost = "Compost"
 }
 
 struct ContentView: View {
     @EnvironmentObject var roadmapStore: RoadmapStore
     @EnvironmentObject var chatService: ChatService
+    @ObservedObject var authService = AuthService.shared
     @State private var selectedTab: ViewTab = .roadmap
     @State private var showChat = false
     @State private var showSettings = false
     @State private var showImportSheet = false
+    @State private var showingProjectDashboard = true  // Start on dashboard
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+
+    // Show welcome if no projects
+    private var shouldShowWelcome: Bool {
+        roadmapStore.projects.isEmpty
+    }
 
     var body: some View {
         ZStack {
-            // Main content
-            VStack(spacing: 0) {
-                // Header
-                headerView
-
-                // Tab content
-                tabContent
-            }
-            .background(
-                LinearGradient(
-                    colors: [Theme.background, Theme.backgroundGradientEnd],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+            if shouldShowWelcome {
+                // Welcome view for first-time users
+                WelcomeView(onDismiss: {
+                    hasSeenWelcome = true
+                })
+            } else if showingProjectDashboard {
+                // Project dashboard / landing page
+                ProjectDashboardView(
+                    onSelectProject: { project in
+                        roadmapStore.selectProject(project)
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            showingProjectDashboard = false
+                        }
+                    },
+                    onShowSettings: { showSettings = true }
                 )
-            )
+            } else {
+                // Main content (roadmap view)
+                VStack(spacing: 0) {
+                    // Header
+                    headerView
 
-            // Chat panel overlay
-            if showChat {
-                HStack {
-                    Spacer()
-                    ChatPanelView(isShowing: $showChat)
-                        .frame(width: 450)
-                        .transition(.move(edge: .trailing))
+                    // Tab content
+                    tabContent
+                }
+                .background(
+                    LinearGradient(
+                        colors: [Theme.background, Theme.backgroundGradientEnd],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+                // Chat panel overlay
+                if showChat {
+                    HStack {
+                        Spacer()
+                        ChatPanelView(isShowing: $showChat)
+                            .frame(width: 450)
+                            .transition(.move(edge: .trailing))
+                    }
                 }
             }
         }
+        .withToasts()
         .sheet(isPresented: $roadmapStore.isEditing) {
             if let card = roadmapStore.selectedCard {
                 CardEditorWindowView(card: card)
@@ -54,6 +84,10 @@ struct ContentView: View {
             ImportExportView()
         }
         .onReceive(NotificationCenter.default.publisher(for: .newCard)) { _ in
+            hasSeenWelcome = true
+            if showingProjectDashboard {
+                showingProjectDashboard = false
+            }
             roadmapStore.addCard(to: currentStageForNewCard)
         }
         .onReceive(NotificationCenter.default.publisher(for: .showAPIKeySettings)) { _ in
@@ -65,59 +99,93 @@ struct ContentView: View {
         switch selectedTab {
         case .roadmap: return .exploration
         case .ideas: return .ideas
+        case .strategicPriorities: return .exploration
+        case .okrs: return .exploration
+        case .dashboard: return .exploration
         case .compost: return .compost
         }
     }
 
     private var headerView: some View {
-        HStack {
-            Text("RMLAB Product Roadmap")
-                .font(.system(size: 28, weight: .bold, design: .default))
-                .foregroundColor(.white)
-
-            Spacer()
-
-            // Header buttons
-            HStack(spacing: 12) {
-                Button(action: { withAnimation(.spring()) { showChat.toggle() } }) {
-                    Label("AI Assistant", systemImage: "message.fill")
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+        HStack(spacing: 16) {
+            // Back button
+            Button {
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    showingProjectDashboard = true
                 }
-                .buttonStyle(HeaderButtonStyle())
+            } label: {
+                Label("Projects", systemImage: "chevron.left")
+            }
+            .buttonStyle(.bordered)
 
-                Button(action: { showImportSheet = true }) {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+            // Project name
+            if let project = roadmapStore.selectedProject {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(Color(hex: project.colorHex) ?? .accentColor)
+                        .frame(width: 12, height: 12)
+                    Text(project.name)
+                        .font(.title2)
+                        .fontWeight(.semibold)
                 }
-                .buttonStyle(HeaderButtonStyle())
-
-                Button(action: { showSettings = true }) {
-                    Image(systemName: "gear")
-                        .padding(8)
-                }
-                .buttonStyle(HeaderButtonStyle())
             }
 
             Spacer()
 
-            // Navigation tabs
-            HStack(spacing: 12) {
+            // Navigation tabs (Picker style)
+            Picker("View", selection: $selectedTab) {
                 ForEach(ViewTab.allCases, id: \.self) { tab in
-                    Button(action: { selectedTab = tab }) {
-                        Text(tab.rawValue)
-                            .font(.system(size: 16, weight: .semibold))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(TabButtonStyle(isSelected: selectedTab == tab))
+                    Label(tab.rawValue, systemImage: tabIconName(for: tab))
+                        .tag(tab)
                 }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 520)
+
+            Spacer()
+
+            // Action buttons
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.spring()) { showChat.toggle() }
+                } label: {
+                    Label("AI Assistant", systemImage: showChat ? "message.fill" : "message")
+                }
+                .buttonStyle(.bordered)
+                .tint(showChat ? .accentColor : nil)
+
+                Button {
+                    showImportSheet = true
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gear")
+                }
+                .buttonStyle(.bordered)
+
+                // User profile menu
+                UserProfileMenu()
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 20)
-        .background(Theme.richPlum)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func tabIconName(for tab: ViewTab) -> String {
+        switch tab {
+        case .roadmap: return "rectangle.split.3x1"
+        case .ideas: return "lightbulb"
+        case .strategicPriorities: return "flag.fill"
+        case .okrs: return "target"
+        case .dashboard: return "chart.bar.xaxis"
+        case .compost: return "leaf"
+        }
     }
 
     @ViewBuilder
@@ -126,43 +194,55 @@ struct ContentView: View {
         case .roadmap:
             RoadmapView()
         case .ideas:
-            SingleColumnView(stage: .ideas, title: "Ideas", buttonTitle: "+ Add Idea")
+            SingleColumnView(stage: .ideas, title: "Ideas", buttonTitle: "Add Idea")
+        case .strategicPriorities:
+            StrategicPrioritiesView()
+        case .okrs:
+            OKRListView()
+        case .dashboard:
+            LeadershipDashboardView()
         case .compost:
             SingleColumnView(stage: .compost, title: "Compost", showAddButton: false)
         }
     }
 }
 
-struct HeaderButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundColor(.white)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.25 : 0.1))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color.white.opacity(0.2), lineWidth: 2)
-            )
+// MARK: - User Profile Menu
+
+struct UserProfileMenu: View {
+    @ObservedObject var authService = AuthService.shared
+
+    var body: some View {
+        Menu {
+            if let user = authService.currentUser {
+                Section {
+                    Label(user.email, systemImage: "person.circle")
+                }
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                Task {
+                    await authService.signOut()
+                }
+            } label: {
+                Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+        } label: {
+            Label(userInitials, systemImage: "person.crop.circle")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
     }
-}
 
-struct TabButtonStyle: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundColor(isSelected ? Theme.richPlum : .white)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? Color.white : Color.white.opacity(configuration.isPressed ? 0.25 : 0.1))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? Color.white : Color.white.opacity(0.2), lineWidth: 2)
-            )
+    private var userInitials: String {
+        guard let email = authService.currentUser?.email else { return "?" }
+        let parts = email.split(separator: "@")
+        if let name = parts.first {
+            return String(name.prefix(2).uppercased())
+        }
+        return "?"
     }
 }
 

@@ -5,88 +5,150 @@ struct CardView: View {
     let card: Card
 
     @State private var isHovering = false
+    @State private var linkedKRCount = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Stage badge
-            Text(card.stage.displayName)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Theme.stageColor(for: card.stage))
-                .cornerRadius(12)
+        VStack(alignment: .leading, spacing: 10) {
+            // Stage badge with color accent
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Theme.stageColor(for: card.stage))
+                    .frame(width: 4, height: 16)
+
+                Text(card.stage.displayName)
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .foregroundColor(Theme.stageColor(for: card.stage))
+
+                Spacer()
+
+                // OKR indicator (moved to top right)
+                if linkedKRCount > 0 {
+                    HStack(spacing: 3) {
+                        Image(systemName: "target")
+                            .font(.system(size: 9))
+                        Text("\(linkedKRCount)")
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundColor(Theme.stageColor(for: card.stage))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Theme.stageColor(for: card.stage).opacity(0.15), in: Capsule())
+                }
+            }
 
             // Title
             Text(card.title)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundColor(Theme.textPrimary)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(Color(NSColor.labelColor))
                 .lineLimit(2)
 
             // Preview text
             if !card.preview.isEmpty {
                 Text(card.preview)
-                    .font(.system(size: 14))
-                    .foregroundColor(Theme.textSecondary)
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(NSColor.secondaryLabelColor))
                     .lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(12)
         .background(
-            LinearGradient(
-                colors: [Color.white, Color(hex: "F8F9FA")],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color(NSColor.controlBackgroundColor))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(isHovering ? Theme.richPlum : Theme.cardBorder, lineWidth: 2)
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(
+                    isHovering ? Theme.stageColor(for: card.stage).opacity(0.6) : Color(NSColor.separatorColor).opacity(0.5),
+                    lineWidth: isHovering ? 1.5 : 1
+                )
         )
-        .cornerRadius(8)
-        .shadow(
-            color: isHovering ? Theme.richPlum.opacity(0.15) : Color.black.opacity(0.05),
-            radius: isHovering ? 10 : 5,
-            x: 0,
-            y: isHovering ? 3 : 2
-        )
-        .offset(y: isHovering ? -2 : 0)
-        .animation(.easeInOut(duration: 0.2), value: isHovering)
+        .shadow(color: Theme.cardShadowColor, radius: isHovering ? 6 : 3, y: isHovering ? 3 : 1)
+        .scaleEffect(isHovering ? 1.01 : 1.0)
+        .animation(.easeInOut(duration: 0.15), value: isHovering)
         .onHover { hovering in
             isHovering = hovering
         }
         .onTapGesture {
             roadmapStore.editCard(card)
         }
+        .onAppear {
+            // Load linked KR count
+            if let cardId = card.id {
+                linkedKRCount = (try? DatabaseService.shared.getLinkedKeyResults(forCard: cardId).count) ?? 0
+            }
+        }
         .contextMenu {
-            Button("Edit") {
+            Button {
                 roadmapStore.editCard(card)
+            } label: {
+                Label("Edit", systemImage: "pencil")
             }
 
             Divider()
 
-            Menu("Move to...") {
+            Menu {
                 ForEach(CardStage.allCases) { stage in
                     if stage != card.stage {
-                        Button(stage.displayName) {
+                        Button {
                             roadmapStore.moveCard(card, to: stage)
+                        } label: {
+                            Label(stage.displayName, systemImage: stage.iconName)
                         }
                     }
+                }
+            } label: {
+                Label("Move to...", systemImage: "arrow.right.circle")
+            }
+
+            // Transfer to another project
+            if roadmapStore.projects.count > 1 {
+                Menu {
+                    ForEach(roadmapStore.projects.filter { $0.id != card.projectId }) { project in
+                        Button {
+                            roadmapStore.transferCard(card, to: project)
+                        } label: {
+                            HStack {
+                                Circle()
+                                    .fill(Color(hex: project.colorHex))
+                                    .frame(width: 8, height: 8)
+                                Text(project.name)
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Transfer to Project...", systemImage: "folder.badge.plus")
                 }
             }
 
             Divider()
 
-            Button("Delete", role: .destructive) {
+            Button(role: .destructive) {
                 roadmapStore.deleteCard(card)
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
         }
     }
 }
 
+// MARK: - Stage Icon Extension
+
+extension CardStage {
+    var iconName: String {
+        switch self {
+        case .ideas: return "lightbulb"
+        case .exploration: return "magnifyingglass"
+        case .prototyping: return "hammer"
+        case .production: return "shippingbox"
+        case .compost: return "leaf"
+        }
+    }
+}
+
 #Preview {
-    VStack {
+    VStack(spacing: 12) {
         CardView(card: Card(
             id: 1,
             stage: .exploration,
@@ -104,5 +166,6 @@ struct CardView: View {
         .frame(width: 300)
     }
     .padding()
+    .background(Color(NSColor.windowBackgroundColor))
     .environmentObject(RoadmapStore())
 }

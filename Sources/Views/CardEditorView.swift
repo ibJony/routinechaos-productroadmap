@@ -30,24 +30,20 @@ struct CardEditorView: View {
             // Header
             HStack {
                 Text(isNewCard ? "New \(selectedStage.displayName) Card" : "Edit Card")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 20, weight: .bold))
 
                 Spacer()
 
                 Button(action: { dismiss() }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 32, height: 32)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Circle())
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(24)
-            .background(Theme.richPlum)
+            .background(.bar)
 
             // Form content
             ScrollView {
@@ -92,29 +88,29 @@ struct CardEditorView: View {
                 Button("Save") {
                     saveCard()
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.return, modifiers: .command)
 
                 Button("Cancel") {
                     dismiss()
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
 
                 Spacer()
 
                 if !isNewCard {
-                    Button("Delete") {
+                    Button("Delete", role: .destructive) {
                         showDeleteConfirmation = true
                     }
-                    .buttonStyle(DangerButtonStyle())
+                    .buttonStyle(.bordered)
                 }
             }
             .padding(24)
-            .background(Color(hex: "F8F9FA"))
+            .background(.bar)
         }
         .frame(width: 700, height: 600)
-        .background(Color.white)
+        .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             loadCard()
             // Make window key to accept keyboard input
@@ -272,10 +268,10 @@ struct StyledTextEditor: View {
         TextEditor(text: $text)
             .font(.system(size: 14))
             .scrollContentBackground(.hidden)
-            .background(Color.white)
+            .background(Color(NSColor.textBackgroundColor))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(Theme.richPlum, lineWidth: 2)
+                    .stroke(Color(NSColor.separatorColor), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 6))
     }
@@ -289,22 +285,23 @@ struct FormField<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(Theme.textPrimary)
+                .foregroundStyle(.primary)
 
             content
         }
     }
 }
 
+// Legacy button styles for compatibility (prefer native .bordered/.borderedProminent)
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .foregroundColor(.white)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .background(Theme.richPlum)
-            .cornerRadius(8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.accentColor)
+            .cornerRadius(6)
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -312,12 +309,12 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundColor(Theme.textPrimary)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .background(Color(hex: "E2E8F0"))
-            .cornerRadius(8)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color(NSColor.controlColor))
+            .cornerRadius(6)
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -325,12 +322,12 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct DangerButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .foregroundColor(.white)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .background(Color(hex: "FC8181"))
-            .cornerRadius(8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.red)
+            .cornerRadius(6)
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

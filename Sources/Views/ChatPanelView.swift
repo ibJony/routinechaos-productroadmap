@@ -12,31 +12,32 @@ struct ChatPanelView: View {
         VStack(spacing: 0) {
             // Header
             HStack {
-                Text("AI Roadmap Assistant")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white)
+                Label("AI Assistant", systemImage: "message")
+                    .font(.headline)
 
                 Spacer()
 
                 HStack(spacing: 8) {
-                    Button(action: { chatService.resetChat() }) {
+                    Button {
+                        chatService.resetChat()
+                    } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 14, weight: .semibold))
                     }
-                    .buttonStyle(ChatHeaderButtonStyle())
+                    .buttonStyle(.bordered)
                     .help("New conversation")
 
-                    Button(action: { withAnimation(.spring()) { isShowing = false } }) {
+                    Button {
+                        withAnimation(.spring()) { isShowing = false }
+                    } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
                     }
-                    .buttonStyle(ChatHeaderButtonStyle())
+                    .buttonStyle(.bordered)
                     .help("Close")
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
-            .background(Theme.richPlum)
+            .background(.bar)
 
             // Messages
             ScrollViewReader { proxy in
@@ -69,7 +70,7 @@ struct ChatPanelView: View {
                         .foregroundColor(.orange)
                     Text(error)
                         .font(.system(size: 12))
-                        .foregroundColor(Theme.textSecondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                 }
                 .padding(.horizontal, 16)
@@ -77,36 +78,23 @@ struct ChatPanelView: View {
                 .background(Color.orange.opacity(0.1))
             }
 
-            // Input area
+            // Input area - using native NSTextView for reliable keyboard input
             HStack(alignment: .bottom, spacing: 12) {
-                TextEditor(text: $inputText)
-                    .font(.system(size: 14))
+                ChatTextInput(text: $inputText, onSubmit: sendMessage)
                     .frame(minHeight: 40, maxHeight: 120)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.white)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Theme.richPlum, lineWidth: 2)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
 
-                Button(action: sendMessage) {
-                    Text("Send")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(chatService.isLoading || inputText.isEmpty ? Color.gray : Theme.richPlum)
-                        .cornerRadius(8)
+                Button("Send") {
+                    sendMessage()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .disabled(chatService.isLoading || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(16)
-            .background(Color(hex: "F8F9FA"))
+            .background(.bar)
         }
-        .background(Color.white)
-        .shadow(color: Color.black.opacity(0.15), radius: 20, x: -4, y: 0)
+        .background(Color(NSColor.windowBackgroundColor))
+        .shadow(color: Color(NSColor.shadowColor).opacity(0.2), radius: 20, x: -4, y: 0)
     }
 
     private func sendMessage() {
@@ -139,25 +127,19 @@ struct ChatMessageView: View {
                 Text(attributedContent)
                     .font(.system(size: 14))
                     .padding(12)
-                    .background(message.role == .user ? Theme.richPlum : Color(hex: "F1F5F9"))
-                    .foregroundColor(message.role == .user ? .white : Theme.textPrimary)
+                    .background(message.role == .user ? Color.accentColor : Color(NSColor.controlBackgroundColor))
+                    .foregroundColor(message.role == .user ? .white : Color(NSColor.labelColor))
                     .cornerRadius(12, corners: message.role == .user ? [.topLeft, .topRight, .bottomLeft] : [.topLeft, .topRight, .bottomRight])
 
                 // Import button if JSON detected
                 if message.role == .assistant, let json = chatService.extractCardJSON(from: message.content) {
-                    Button(action: { onImport(json) }) {
-                        HStack {
-                            Image(systemName: "plus.circle.fill")
-                            Text("Add to Roadmap")
-                        }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Theme.positiveLight)
-                        .cornerRadius(6)
+                    Button {
+                        onImport(json)
+                    } label: {
+                        Label("Add to Roadmap", systemImage: "plus.circle.fill")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
                 }
             }
             .frame(maxWidth: 350, alignment: message.role == .user ? .trailing : .leading)
@@ -193,7 +175,7 @@ struct TypingIndicator: View {
             HStack(spacing: 4) {
                 ForEach(0..<3) { index in
                     Circle()
-                        .fill(Theme.richPlum)
+                        .fill(Color.accentColor)
                         .frame(width: 8, height: 8)
                         .offset(y: animationAmount == CGFloat(index) ? -8 : 0)
                         .animation(
@@ -205,7 +187,7 @@ struct TypingIndicator: View {
                 }
             }
             .padding(12)
-            .background(Color(hex: "F1F5F9"))
+            .background(Color(NSColor.controlBackgroundColor))
             .cornerRadius(12)
 
             Spacer()
@@ -352,6 +334,7 @@ struct UIRectCorner: OptionSet {
 struct ChatTextInput: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
+    var placeholder: String = "Type a message..."
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
@@ -361,13 +344,16 @@ struct ChatTextInput: NSViewRepresentable {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = false
 
-        let textView = NSTextView()
+        let textView = ChatPlaceholderTextView()
+        textView.placeholderString = placeholder
         textView.delegate = context.coordinator
         textView.font = NSFont.systemFont(ofSize: 14)
         textView.isRichText = false
         textView.allowsUndo = true
-        textView.backgroundColor = .white
+        textView.backgroundColor = .textBackgroundColor
         textView.drawsBackground = true
+        textView.textColor = .labelColor
+        textView.insertionPointColor = .labelColor
         textView.isEditable = true
         textView.isSelectable = true
         textView.textContainerInset = NSSize(width: 8, height: 8)
@@ -379,10 +365,12 @@ struct ChatTextInput: NSViewRepresentable {
 
         scrollView.documentView = textView
         scrollView.wantsLayer = true
-        scrollView.layer?.borderWidth = 2
-        scrollView.layer?.borderColor = NSColor(Theme.richPlum).cgColor
+        scrollView.layer?.borderWidth = 1
+        scrollView.layer?.borderColor = NSColor.separatorColor.cgColor
         scrollView.layer?.cornerRadius = 8
         scrollView.layer?.masksToBounds = true
+
+        context.coordinator.textView = textView
 
         return scrollView
     }
@@ -391,6 +379,7 @@ struct ChatTextInput: NSViewRepresentable {
         guard let textView = nsView.documentView as? NSTextView else { return }
         if textView.string != text {
             textView.string = text
+            (textView as? ChatPlaceholderTextView)?.needsDisplay = true
         }
     }
 
@@ -400,6 +389,7 @@ struct ChatTextInput: NSViewRepresentable {
 
     class Coordinator: NSObject, NSTextViewDelegate {
         var parent: ChatTextInput
+        weak var textView: NSTextView?
 
         init(_ parent: ChatTextInput) {
             self.parent = parent
@@ -420,6 +410,32 @@ struct ChatTextInput: NSViewRepresentable {
             }
             return false
         }
+    }
+}
+
+// NSTextView subclass with placeholder support for chat input
+class ChatPlaceholderTextView: NSTextView {
+    var placeholderString: String = "" {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+
+        if string.isEmpty && !placeholderString.isEmpty {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .foregroundColor: NSColor.placeholderTextColor,
+                .font: font ?? NSFont.systemFont(ofSize: 14)
+            ]
+            let inset = textContainerInset
+            let rect = NSRect(x: inset.width + 5, y: inset.height, width: bounds.width - inset.width * 2, height: bounds.height - inset.height * 2)
+            placeholderString.draw(in: rect, withAttributes: attrs)
+        }
+    }
+
+    override func didChangeText() {
+        super.didChangeText()
+        needsDisplay = true
     }
 }
 

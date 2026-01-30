@@ -148,7 +148,7 @@ Always be conversational and guide the user through developing their initiative 
     func addWelcomeMessage() {
         let welcome = ChatMessage(
             role: .assistant,
-            content: "Hi! I'm your roadmap assistant. I can help you develop product initiatives using the RMLAB framework.\n\nTell me about an idea you're exploring, and I'll help you shape it into a proper roadmap card.",
+            content: "Hi! I'm your roadmap assistant. I can help you develop product initiatives through structured stages: Ideas, Exploration, Prototyping, and Production.\n\nTell me about an idea you're exploring, and I'll help you shape it into a proper roadmap card.",
             timestamp: Date()
         )
         messages = [welcome]

@@ -34,6 +34,7 @@ enum CardStage: String, CaseIterable, Codable, Identifiable {
 
 struct Card: Identifiable, Codable, Equatable, Hashable {
     var id: Int64?
+    var projectId: Int64?
     var stage: CardStage
     var title: String
 
@@ -62,11 +63,12 @@ struct Card: Identifiable, Codable, Equatable, Hashable {
     var createdAt: Date?
     var updatedAt: Date?
 
-    // Local ordering (not persisted to SQLite)
+    // Ordering (persisted to database)
     var sortOrder: Int = 0
 
     init(
         id: Int64? = nil,
+        projectId: Int64? = nil,
         stage: CardStage,
         title: String,
         ideaDescription: String? = nil,
@@ -79,9 +81,11 @@ struct Card: Identifiable, Codable, Equatable, Hashable {
         compostReason: String? = nil,
         lessonsLearned: String? = nil,
         createdAt: Date? = nil,
-        updatedAt: Date? = nil
+        updatedAt: Date? = nil,
+        sortOrder: Int = 0
     ) {
         self.id = id
+        self.projectId = projectId
         self.stage = stage
         self.title = title
         self.ideaDescription = ideaDescription
@@ -95,6 +99,7 @@ struct Card: Identifiable, Codable, Equatable, Hashable {
         self.lessonsLearned = lessonsLearned
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.sortOrder = sortOrder
     }
 
     var preview: String {
