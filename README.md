@@ -35,27 +35,68 @@ A native macOS SwiftUI application for managing product roadmap initiatives with
 
 ## Requirements
 
+### macOS (Full Support)
 - macOS 14.0 (Sonoma) or later
-- Xcode 15.0+ (for building)
+- Xcode 15.0+ or Swift 5.9+
+- Docker Desktop (optional, for cloud sync features)
+
+### Linux (Limited Support)
 - Swift 5.9+
+- Docker (optional, for running Supabase backend)
+- Note: SwiftUI GUI only runs on macOS; Linux can build and run the backend
 
-## Building
+## Quick Start (Automated Setup)
+
+The easiest way to get started is using the setup script:
 
 ```bash
+# Clone the repository
+git clone https://github.com/ibJony/routinechaos-productroadmap.git
+cd routinechaos-productroadmap
+
+# Make scripts executable and run setup
+chmod +x setup.sh build-app.sh
+./setup.sh
+```
+
+The setup script will:
+1. Check prerequisites (Swift, Git, Xcode CLI)
+2. Resolve Swift package dependencies
+3. Build the application
+4. Optionally set up local Supabase with test users
+
+## Manual Setup
+
+### Building
+
+```bash
+# Resolve dependencies
+swift package resolve
+
+# Build debug version
 swift build
+
+# Create macOS app bundle
+./build-app.sh
 ```
 
-To run:
+### Running
+
 ```bash
-".build/debug/Product Roadmap"
+# Option 1: Open the app bundle (macOS)
+open .build/debug/RMLABRoadmap.app
+
+# Option 2: Run directly
+.build/debug/RMLABRoadmap
 ```
 
-Or build a release:
+### Release Build
+
 ```bash
 swift build -c release
 ```
 
-## Quick Start
+## Using the App
 
 1. **Launch the app** - It starts in offline mode by default
 2. **Create a project** - Click "Create Project" on first launch
