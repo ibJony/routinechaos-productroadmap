@@ -108,7 +108,14 @@ swift build -c release
 
 ### Option 1: Local Development (Docker)
 
-1. Ensure Docker Desktop is running
+**Prerequisites:** Docker Desktop must be installed AND running.
+
+```bash
+# Verify Docker is running
+docker info
+```
+
+1. Start Docker Desktop if not already running
 2. Start local Supabase:
    ```bash
    cd supabase && ./start.sh
